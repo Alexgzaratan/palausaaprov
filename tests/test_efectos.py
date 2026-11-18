@@ -145,14 +145,18 @@ def test_fotogramas_de_la_captura(app):
 
 
 def test_captura_se_muestra_y_termina(app):
-    animacion = app.mostrar_captura(24, 46, "S39P")
-    assert animacion.capa.winfo_exists() and animacion.subtitulo == "24 de 46 líneas a poner a 0  ·  S39P"
-    fin = time.time() + 5
-    while not animacion.terminada and time.time() < fin:
+    tarjeta = app.mostrar_captura(24, 46, "S39P")
+    assert tarjeta.winfo_exists()
+    app.update()
+    assert not [i for i in tarjeta.find_all() if tarjeta.type(i) == "line" and tarjeta.itemcget(i, "dash")]  # sin avión ni estela
+    fin = time.time() + 1.5
+    while time.time() < fin:
         app.update()
         time.sleep(0.01)
-    assert animacion.terminada and not animacion.capa.winfo_exists()
-    assert float(app.attributes("-alpha")) == 1.0
+    textos = [tarjeta.itemcget(i, "text") for i in tarjeta.find_all() if tarjeta.type(i) == "text"]
+    assert textos == ["Rotación terminada", "24 de 46 líneas a poner a 0  ·  S39P"]
+    tarjeta.event_generate("<Button-1>")
+    assert not tarjeta.winfo_exists()
 
 
 def test_captura_desactivada_con_las_animaciones(app):

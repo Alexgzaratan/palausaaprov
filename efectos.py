@@ -281,8 +281,9 @@ def _rectangulo_redondeado(lienzo, x1, y1, x2, y2, r, **opciones):
     return lienzo.create_polygon(puntos, smooth=True, **opciones)
 
 
-def animar_envio(app, titulo, subtitulo=""):
-    """Tarjeta en el centro de la ventana: un avión de papel cruza dejando estela y aparece un check que se dibuja.
+def animar_envio(app, titulo, subtitulo="", con_avion=True):
+    """Tarjeta en el centro de la ventana: un avión de papel cruza dejando estela y aparece un check que se dibuja
+    (con_avion=False: solo el check, para tareas que no son un envío).
     Todo en un lienzo (sin bordes cortados). Se va sola o con un clic. Devuelve el lienzo, o None con el
     interruptor de animaciones apagado."""
     if not getattr(app, "config", {}).get("animacion_inicio", True):
@@ -324,18 +325,19 @@ def animar_envio(app, titulo, subtitulo=""):
             lienzo.create_text(cx, alto - 28 * s, text=subtitulo, fill=app.color_texto_sec, font=(familia, -round((estilo.TAM_TEXTO + 1) * s)))
         # 1) el avión cruza en arco de abajo-izquierda a arriba-derecha, con estela punteada
         vuelo = _suave(_fase(t, 0.0, 0.65))
-        if vuelo < 1:
+        retraso = 0.0 if con_avion else -0.45  # sin avión, el check sale antes
+        if con_avion and vuelo < 1:
             estela = [v for i in range(13) for v in punto(vuelo * i / 12)]
             lienzo.create_line(*estela, fill=mezclar(fondo, color, 0.45), width=max(1, round(2 * s)), dash=(3, 4), smooth=True)
             x, y = punto(vuelo)
             x2, y2 = punto(min(1.0, vuelo + 0.02))
             lienzo.create_polygon(*avion(x, y, math.atan2(y2 - y, x2 - x), 13 * s), fill=color, outline="")
         # 2) círculo que rebota y check que se dibuja
-        aparece = _fase(t, 0.5, 0.85)
+        aparece = _fase(t - retraso, 0.5, 0.85)
         if aparece > 0:
             r = round(radio * max(0.0, _rebote(aparece)))
             lienzo.create_oval(round(cx) - r, round(cy) - r, round(cx) + r, round(cy) + r, fill=mezclar(fondo, ok, 0.18), outline=ok, width=max(2, round(2.5 * s)))
-            trazo = _fase(t, 0.7, ENVIO_DURACION)
+            trazo = _fase(t - retraso, 0.7, ENVIO_DURACION)
             if trazo > 0:
                 a, b, c = (cx - 14 * s, cy + 1 * s), (cx - 4 * s, cy + 11 * s), (cx + 16 * s, cy - 11 * s)
                 p = _suave(trazo) * 2

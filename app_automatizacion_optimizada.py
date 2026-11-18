@@ -2383,18 +2383,9 @@ class AppIntegrada(ctk.CTk):
         return "", None
 
     def mostrar_captura(self, marcadas, total, pedido):
-        """«¡Capturado!» al terminar bien el flujo completo (se desactiva con el interruptor de animaciones)."""
-        if not self.config.get("animacion_inicio", True):
-            return None
-        imagen = self.imagen_logo()
-        if imagen is None:
-            return None
-        oscuro = self.config.get("modo_apariencia", "Light") == "Dark"
-        color_luz = animacion_inicio.mezclar(animacion_inicio.AMARILLO_BOLA, "#ffffff", 0.5 if oscuro else 0.0)
+        """Tarjeta con check al terminar bien el flujo de rotación (se desactiva con el interruptor de animaciones)."""
         subtitulo = f"{marcadas} de {total} líneas a poner a 0  ·  {pedido}" if total else pedido
-        return animacion_inicio.reproducir_captura(self, imagen, fondo=self.color_panel_claro, color_texto=self.color_texto, color_luz=color_luz,
-                                                   titulo="¡Capturado!", subtitulo=subtitulo, fuente=estilo.fuente_titulo(24),
-                                                   fuente_subtitulo=estilo.fuente(14))
+        return efectos.animar_envio(self, "Rotación terminada", subtitulo, con_avion=False)
 
     def comprobar_actualizaciones_al_inicio(self):
         """Al abrir: avisa si hay una versión publicada más nueva (en segundo plano; sin internet no pasa nada)."""
@@ -2928,7 +2919,7 @@ class AppIntegrada(ctk.CTk):
                                 extensiones=(".xlsx", ".xlsm", ".xls"))
         self.crear_fila_archivo(card, "Carpeta de informes diarios (botón «Abrir informe anterior» del Comparador)", "carpeta_informes_entry", "ruta_carpeta_informes",
                                 "Carpeta de informes diarios...", "Carpeta", lambda: self.seleccionar_carpeta(self.carpeta_informes_entry))
-        fila = self.crear_fila_ajuste(card, "Animaciones (apertura y «¡Capturado!»)")
+        fila = self.crear_fila_ajuste(card, "Animaciones (apertura y al terminar tareas)")
         self.animacion_var = ctk.BooleanVar(value=self.config.get("animacion_inicio", True))
         ctk.CTkSwitch(fila, text="", variable=self.animacion_var, width=46, progress_color=self.color_principal).pack(side="right", padx=estilo.PAD_FILA, pady=6)
         self.reclamaciones_power_line.construir_ajustes(card)
