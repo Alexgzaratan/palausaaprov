@@ -222,3 +222,20 @@ def test_al_abrir_avisa_arriba_de_los_tickets_resueltos_sin_cerrar_nada(app, mon
     m.configuracion["power_line_avisar_resueltos"] = True
     monkeypatch.setattr(Falso, "ejecutar", lambda self: (_ for _ in ()).throw(RuntimeError("sin conexión")))
     assert m.comprobar_resueltos_al_abrir() and len(avisos) == 1 and not m._enviando_power_line
+
+
+def test_el_ticket_usa_la_contrasena_recien_cambiada_sin_guardar(app):
+    m = app.reclamaciones_power_line
+    app.config.update({"usuario_madd": "usuario", "password_madd": "antigua", "power_line_usuario": "", "power_line_password": ""})
+    for pestana in ("Facturas", "Configuración"):
+        app.tabview.set(pestana)
+        app.construir_pestana(pestana)
+    assert m.credenciales_power_line() == ("usuario", "antigua")
+    app.password_madd_entry.delete(0, "end")
+    app.password_madd_entry.insert(0, "nueva")  # se cambia en Facturas y no se pulsa nada más
+    assert m.credenciales_power_line() == ("usuario", "nueva")
+    # con usuario propio de Power-Line manda el suyo, y sin contraseña propia no se usa la de MADD
+    m.usuario_power_line_entry.insert(0, "otro")
+    assert m.credenciales_power_line() == ("otro", "")
+    m.password_power_line_entry.insert(0, "suya")
+    assert m.credenciales_power_line() == ("otro", "suya")

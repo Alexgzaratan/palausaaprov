@@ -850,8 +850,14 @@ class ModuloReclamacionesPowerLine:
     def credenciales_power_line(self):
         """Usuario y contraseña de Stellantis para Power-Line; si no se han puesto, los de MADD."""
         config = self.obtener_configuracion()
-        usuario = config["power_line_usuario"].strip() or self.configuracion.get("usuario_madd", "")
-        password = config["power_line_password"] or (self.configuracion.get("password_madd", "") if not config["power_line_usuario"].strip() else "")
+        # Los de MADD, tal como están ahora en su campo (pestaña Facturas) aunque aún no se hayan guardado: antes se
+        # leían de la configuración guardada y, tras cambiar la contraseña, se seguía entrando con la antigua.
+        leer = getattr(self.app, "valor_widget_o_config", None)
+        usuario_madd = leer("usuario_madd_entry", "usuario_madd", "") if leer else self.configuracion.get("usuario_madd", "")
+        password_madd = leer("password_madd_entry", "password_madd", "") if leer else self.configuracion.get("password_madd", "")
+        propio = config["power_line_usuario"].strip()
+        usuario = propio or str(usuario_madd).strip()
+        password = config["power_line_password"] or ("" if propio else password_madd)
         return usuario, password
 
     def valores_ticket(self):
@@ -888,6 +894,11 @@ class ModuloReclamacionesPowerLine:
             messagebox.showwarning("Power-Line", "Falta el usuario o la contraseña de Stellantis: ponlos en Configuración > Reclamaciones Power Line (o los de MADD en la pestaña Facturas).")
             return False
         enviar_solo = bool(self.obtener_configuracion()["power_line_envio_automatico"])
+        try:
+            self.app.guardar_configuracion_ui_internal()  # lo que se acaba de escribir en Configuración queda guardado
+        except Exception:
+            pass
+        self._credenciales_ticket = (usuario, password)  # el hilo no debe leer los campos de la ventana
         self._enviando_power_line = True
         for nombre in ("btn_enviar_power_line", "btn_paso3", "btn_crear_ticket"):
             boton = getattr(self, nombre, None)
@@ -904,7 +915,7 @@ class ModuloReclamacionesPowerLine:
         que = que or f"del litigio {datos.get('litigio')}"
         error, numero, error_adjunto = None, None, None
         try:
-            usuario, password = self.credenciales_power_line()
+            usuario, password = getattr(self, "_credenciales_ticket", None) or self.credenciales_power_line()
             ticket = power_line_ticket.TicketPowerLine(usuario, password, datos, enviar_solo=enviar_solo, log=log)
             numero = ticket.ejecutar()
             error_adjunto = ticket.error_adjunto
