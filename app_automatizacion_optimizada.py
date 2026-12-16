@@ -1564,34 +1564,67 @@ def _madd_login(page, usuario, password):
     page.click("#signOnButton")
     page.wait_for_load_state("networkidle", timeout=30000)
 
+MADD_ESPERA_PANTALLA_S = 45  # lo que se espera a que aparezca el selector de perfil o la lista de documentos
+
+def _madd_enlaces_factura(page):
+    return page.locator("a").filter(has_text=re.compile(r"^Factura\s"))
+
 def _madd_seleccionar_perfil(page):
-    selector_perfil = page.locator('ng-select[formcontrolname="profile"]')
-    # Si ya hay un perfil activo de una sesión previa, esta pantalla no aparece.
-    if selector_perfil.count() == 0 or not selector_perfil.first.is_visible():
-        return
-    selector_perfil.first.click()
+    """Elige el perfil «Piezas de recambio» y espera a que salga la lista de documentos. La web pinta el selector de
+    perfil un rato después de cargar: antes se miraba una sola vez, a veces aún no estaba, se saltaba este paso y se
+    revisaba una lista vacía («0 facturas, sin errores» aunque las hubiera)."""
+    selector_perfil = page.locator('ng-select[formcontrolname="profile"]').first
+    facturas = _madd_enlaces_factura(page)
+    fin = time.monotonic() + MADD_ESPERA_PANTALLA_S
+    while True:
+        if selector_perfil.count() and selector_perfil.is_visible():
+            break
+        if facturas.count():
+            return  # ya hay un perfil activo de una sesión previa: la lista está a la vista
+        if time.monotonic() > fin:
+            raise RuntimeError(f"no ha aparecido ni la elección de perfil ni la lista de documentos en {MADD_ESPERA_PANTALLA_S} s")
+        page.wait_for_timeout(500)
     opcion = page.locator(".ng-dropdown-panel .ng-option", has_text=MADD_PERFIL_TEXTO).first
+    if not opcion.is_visible():  # a veces el desplegable ya sale abierto: pulsarlo lo cerraría
+        selector_perfil.click()
     opcion.wait_for(state="visible", timeout=10000)
     opcion.click()
-    boton_confirmar = page.locator('button:has(i.bi-check-circle):not([disabled])').first
-    boton_confirmar.wait_for(state="visible", timeout=10000)
+    # El «Confirmar» del propio formulario del perfil (hay otros botones iguales en la página)
+    boton_confirmar = selector_perfil.locator("xpath=ancestor::form[1]").locator("button[type=submit]:not([disabled])").first
+    try:
+        boton_confirmar.wait_for(state="visible", timeout=10000)
+    except Exception:
+        boton_confirmar = page.locator('button:has(i.bi-check-circle):not([disabled])').first
+        boton_confirmar.wait_for(state="visible", timeout=10000)
     boton_confirmar.click()
-    page.wait_for_selector("tr.border-bottom", timeout=20000)
+    try:
+        facturas.first.wait_for(state="visible", timeout=MADD_ESPERA_PANTALLA_S * 1000)
+    except Exception:
+        raise RuntimeError("tras elegir el perfil no ha aparecido ninguna factura en la lista de documentos")
 
 def _madd_procesar_facturas_del_dia(page, fechas_objetivo, carpeta_destino, log):
     """Recorre las páginas de resultados, filtra solo por los títulos reales 'Factura ...' (ignora
     cualquier otro elemento/fila duplicada del DOM) y descarga cada factura en el momento en que se
     encuentra, para no depender de índices que quedarían obsoletos tras cambiar de página."""
     try:
+        antes = _madd_enlaces_factura(page).count()
         page.select_option('select[name="pageSize"]', label="100 elementos por página")
-        page.wait_for_timeout(1000)
+        # Hasta que la lista se recarga con más filas (o no hay más que las que ya se veían)
+        fin = time.monotonic() + 20
+        while time.monotonic() < fin:
+            page.wait_for_timeout(500)
+            if _madd_enlaces_factura(page).count() > antes or page.locator(".spinner-border:visible").count() == 0:
+                break
+        page.wait_for_timeout(500)
     except Exception:
         log("No se pudo ampliar el tamaño de página, se sigue con el valor por defecto.", "error")
     patron = re.compile(r"Factura\s+(\S+)\s+(\d{2}/\d{2}/\d{4})")
     facturas_descargadas = []
     for pagina in range(1, MADD_PAGINAS_MAX + 1):
-        titulos = page.locator("a").filter(has_text=re.compile(r"^Factura\s"))
+        titulos = _madd_enlaces_factura(page)
         total_titulos = titulos.count()
+        if pagina == 1 and total_titulos == 0:
+            raise RuntimeError("la lista de documentos no muestra ninguna factura")
         log(f"Página {pagina}/{MADD_PAGINAS_MAX}: {total_titulos} factura(s) en la página, revisando...")
         coincidencias_pagina = 0
         for i in range(total_titulos):
@@ -1645,6 +1678,19 @@ def _madd_procesar_facturas_del_dia(page, fechas_objetivo, carpeta_destino, log)
         page.wait_for_timeout(1500)
     return facturas_descargadas
 
+def _madd_guardar_captura(page, paso, log):
+    """Foto de lo que veía el navegador cuando falló (en la carpeta de errores), para saber qué ha cambiado en la web."""
+    if page is None:
+        return None
+    try:
+        Path(ERROR_FOLDER).mkdir(parents=True, exist_ok=True)
+        ruta = Path(ERROR_FOLDER) / f"madd_{datetime.now():%Y%m%d_%H%M%S}.png"
+        page.screenshot(path=str(ruta), full_page=True, timeout=10000)
+        log(f"Captura de la pantalla de MADD al fallar ({paso or 'paso desconocido'}): {ruta.name}", "error")
+        return ruta
+    except Exception:
+        return None
+
 def ejecutar_descarga_facturas_madd(usuario, password, carpeta_destino, fechas_objetivo, log):
     Path(carpeta_destino).mkdir(parents=True, exist_ok=True)
     resultado = {"facturas": [], "error": None, "paso_fallido": None}
@@ -1673,6 +1719,9 @@ def ejecutar_descarga_facturas_madd(usuario, password, carpeta_destino, fechas_o
                         resultado["paso_fallido"] = resultado["paso_fallido"] or "listado/descarga de documentos"
                         raise
                     return resultado
+                except Exception:
+                    _madd_guardar_captura(page if "page" in locals() else None, resultado["paso_fallido"], log)
+                    raise
                 finally:
                     browser.close()
         except Exception as e:
