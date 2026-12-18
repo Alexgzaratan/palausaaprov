@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -31,16 +32,44 @@ def _cantidad(valor, fila, avisos):
         return 0
 
 
+def _normalizar_cabecera(texto):
+    """«Refer. artíc.» -> «referartic»: minúsculas, sin acentos, sin puntos ni espacios."""
+    texto = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", texto)
+
+
+def _es_columna_referencia(nombre):
+    # «Referencia» (antes) o «Refer. artíc.» / «Ref. artículo» (Quiter nuevo); nunca «Ref. pedido»
+    return nombre in ("referencia", "ref", "refer", "articulo") or (
+        nombre.startswith("ref") and "art" in nombre) or (nombre.startswith("artic") and "pedido" not in nombre)
+
+
+def _es_columna_cantidad(nombre):
+    # «Cant» (antes), «Cant.» (Quiter nuevo) o «Cantidad»; nunca «Cant. asig.»
+    return nombre in ("cant", "cantidad", "cantpedida", "cantped")
+
+
+def _es_columna_cliente(nombre):
+    return nombre == "cliente" or (nombre.startswith("cliente") and "nombre" not in nombre)
+
+
+def _buscar_columna(cabecera, es_la_columna, descripcion):
+    normalizada = [_normalizar_cabecera(c) for c in cabecera]
+    for i, nombre in enumerate(normalizada):
+        if es_la_columna(nombre):
+            return i
+    raise ValueError(f"No se encuentra la columna de {descripcion} en el Excel (cabecera: {', '.join(c for c in cabecera if c)}).")
+
+
 def lineas_mopar(ruta_excel, avisos=None):
-    """Excel de Mopar con cabecera: columnas «Referencia», «Cant» y «Cliente» (los dígitos del cliente son la ubicación).
-    Lanza ValueError si falta alguna columna."""
+    """Excel de Mopar con cabecera: columnas de referencia («Referencia» o «Refer. artíc.»), cantidad («Cant» o
+    «Cant.») y «Cliente» (los dígitos del cliente son la ubicación). Lanza ValueError si falta alguna columna."""
     avisos = avisos if avisos is not None else []
     ws = xlrd.open_workbook(ruta_excel).sheet_by_index(0)
     cabecera = [str(ws.cell_value(0, i)).strip() for i in range(ws.ncols)] if ws.nrows else []
-    for columna in ("Referencia", "Cant", "Cliente"):
-        if columna not in cabecera:
-            raise ValueError(f"No se encuentra la columna '{columna}' en el Excel.")
-    col_ref, col_cant, col_cliente = (cabecera.index(c) for c in ("Referencia", "Cant", "Cliente"))
+    col_ref = _buscar_columna(cabecera, _es_columna_referencia, "referencia")
+    col_cant = _buscar_columna(cabecera, _es_columna_cantidad, "cantidad")
+    col_cliente = _buscar_columna(cabecera, _es_columna_cliente, "cliente")
     lineas = []
     for r in range(1, ws.nrows):
         try:

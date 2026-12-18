@@ -138,3 +138,19 @@ def test_la_pestana_pregunta_antes_de_generar_y_lista_los_de_stock_fiat(app, ent
     assert preguntas and "Se generará 1 fichero Stock FIAT (F1)" in preguntas[0] and os.listdir(carpeta) == []
     app.agregar_mopar_generado("F1.txt", "stock_fiat_generados_box")
     assert app.stock_fiat_generados_box.get("1.0", "end").strip() == "F1.txt"
+
+
+@pytest.mark.parametrize("col_ref, col_cant", [("Referencia", "Cant"), ("Refer. artíc.", "Cant."), ("Ref. art.", "Cantidad")])
+def test_mopar_lee_las_columnas_con_los_nombres_nuevos_de_quiter(entorno, col_ref, col_cant):
+    tmp, _ = entorno
+    # «Cant. asig.» y «Refer. pedido» van antes a propósito: no se pueden confundir con las buenas
+    cabecera = ["Refer. pedido", "Cant. asig.", col_ref, "Descripción", col_cant, "Cliente"]
+    ruta = guardar(tmp / "nuevo.xls", [cabecera, ["X1", 9.0, "2/0000046849142", "", 3.0, "162543 TALLER"]])
+    assert ficheros_mopar.lineas_mopar(ruta) == ["0000046849142000000300162543"]
+
+
+def test_mopar_sin_columna_de_cantidad_avisa_con_la_cabecera(entorno):
+    tmp, _ = entorno
+    ruta = guardar(tmp / "malo.xls", [["Referencia", "Cant. asig.", "Cliente"], ["2/1", 1.0, "1"]])
+    with pytest.raises(ValueError, match="cantidad.*Cant. asig."):
+        ficheros_mopar.lineas_mopar(ruta)
