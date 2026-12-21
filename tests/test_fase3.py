@@ -92,6 +92,8 @@ def test_ctrl_numero_cambia_de_pestana(app):
     app.ir_a_pestana(5)
     assert app.tabview.get() == "Facturas" and "Facturas" in app.pestanas_construidas
     app.ir_a_pestana(7)
+    assert app.tabview.get() == "Factura Stellantis"
+    app.ir_a_pestana(8)
     assert app.tabview.get() == "Configuración"
     app.ir_a_pestana(99)
     assert app.tabview.get() == "Configuración"
@@ -122,7 +124,7 @@ def test_atajos_registrados(app):
     atajos = app.bind_all()
     assert "<Control-Key-Return>" in atajos
     assert "<Key-Escape>" in atajos
-    assert all(f"<Control-Key-{n}>" in atajos for n in range(1, 9))
+    assert all(f"<Control-Key-{n}>" in atajos for n in range(1, 10))
 
 
 # ---------- ventana ----------

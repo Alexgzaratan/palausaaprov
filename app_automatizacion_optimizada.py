@@ -24,6 +24,7 @@ from tkinter import filedialog, messagebox
 from openpyxl.styles import PatternFill
 from concurrent.futures import ThreadPoolExecutor
 from reclamaciones_power_line import ModuloReclamacionesPowerLine
+from modulo_factura_stellantis import ModuloFacturaStellantis
 import estilo
 import animacion_inicio
 import efectos
@@ -2297,12 +2298,14 @@ class AppIntegrada(ctk.CTk):
             "Stock FIAT": ("tab_stock_fiat", self.build_tab_stock_fiat),
             "Facturas": ("tab_madd", self.build_tab_madd),
             "Reclamaciones": ("tab_reclamaciones_power_line", self.build_tab_reclamaciones),
+            "Factura Stellantis": ("tab_factura_stellantis", self.build_tab_factura_stellantis),
             "Configuración": ("tab_config", self.build_tab_config),
         }
         self.pestanas_construidas = set()
         for nombre, (atributo, _) in self.constructores_pestanas.items():
             setattr(self, atributo, self.tabview.add(nombre))
         self.reclamaciones_power_line = ModuloReclamacionesPowerLine(self, self.config)
+        self.factura_stellantis = ModuloFacturaStellantis(self, self.config)
         self.construir_pestana(self.tabview.get())
         self.tabview.configure(command=self.al_cambiar_pestana)
         self.resaltar_pestana_activa(self.tabview)
@@ -2311,7 +2314,7 @@ class AppIntegrada(ctk.CTk):
         """Cabecera de bienvenida: logo, saludo según la hora, fecha y un resumen de cómo va el día."""
         saludo = texto_saludo(self.config.get("nombre_usuario", ""))
         subtitulo = f"{fecha_larga()}  ·  Palausa Aprovisionamiento {VERSION}"
-        atajos = "Ctrl+1…8 pestañas  ·  Ctrl+Intro ejecutar  ·  Esc detener"
+        atajos = "Ctrl+1…9 pestañas  ·  Ctrl+Intro ejecutar  ·  Esc detener"
         try:  # banda con degradado según la hora; si algo falla, la cabecera lisa de siempre
             self.cabecera_lienzo = efectos.crear_cabecera_degradada(self, saludo, subtitulo, self.imagen_logo(), atajos)
             self.cabecera_lienzo.pack(fill="x")
@@ -2337,7 +2340,7 @@ class AppIntegrada(ctk.CTk):
         # Tamaño mínimo explícito: vacío (sin fichas, p. ej. en una instalación nueva) un CTkFrame ocupa 200x200
         self.frame_resumen = ctk.CTkFrame(derecha, fg_color="transparent", width=1, height=1)
         self.frame_resumen.pack(anchor="e")
-        self.crear_etiqueta(derecha, "Ctrl+1…8 pestañas  ·  Ctrl+Intro ejecutar  ·  Esc detener", estilo.TAM_PEQUENO, secundario=True).pack(anchor="e", pady=(6, 0))
+        self.crear_etiqueta(derecha, "Ctrl+1…9 pestañas  ·  Ctrl+Intro ejecutar  ·  Esc detener", estilo.TAM_PEQUENO, secundario=True).pack(anchor="e", pady=(6, 0))
         self.actualizar_resumen()
         ctk.CTkFrame(self, fg_color=self.color_borde, height=1).pack(fill="x")
 
@@ -2578,6 +2581,9 @@ class AppIntegrada(ctk.CTk):
     def build_tab_reclamaciones(self, acc_color):
         self.reclamaciones_power_line.construir(self.tab_reclamaciones_power_line)
 
+    def build_tab_factura_stellantis(self, acc_color):
+        self.factura_stellantis.construir(self.tab_factura_stellantis)
+
     def construir_pestana(self, nombre):
         if nombre in self.pestanas_construidas:
             return
@@ -2589,9 +2595,9 @@ class AppIntegrada(ctk.CTk):
         self.actualizar_paneles_por_pestana()
 
     def actualizar_paneles_por_pestana(self):
-        """La pestaña Reclamaciones usa todo el alto de la ventana; en el resto se muestra el panel de actividad."""
+        """Reclamaciones y Factura Stellantis usan todo el alto de la ventana; en el resto se muestra el panel de actividad."""
         self.resaltar_pestana_activa(self.tabview)
-        if self.tabview.get() == "Reclamaciones":
+        if self.tabview.get() in ("Reclamaciones", "Factura Stellantis"):
             self.panel_actividad.pack_forget()
             self.tabview.pack_configure(pady=(10, 12))
             return
@@ -2602,7 +2608,7 @@ class AppIntegrada(ctk.CTk):
     # ---------- atajos de teclado ----------
 
     def configurar_atajos(self):
-        for numero in range(1, 9):
+        for numero in range(1, 10):
             self.bind_all(f"<Control-Key-{numero}>", lambda evento, n=numero - 1: self.ir_a_pestana(n))
         self.bind_all("<Control-Return>", lambda evento: self.accion_principal())
         self.bind_all("<Escape>", lambda evento: self.detener_tarea_actual())
@@ -2633,6 +2639,7 @@ class AppIntegrada(ctk.CTk):
             "Stock FIAT": (stock_fiat_running, self.iniciar_stock_fiat),
             "Facturas": (madd_running, self.iniciar_facturas_madd),
             "Reclamaciones": (False, self.reclamaciones_power_line.generar_documento),
+            "Factura Stellantis": (False, self.factura_stellantis.elegir_pdf),
             "Configuración": (False, self.guardar_config_ui),
         }
         en_curso, accion = acciones[pestana]

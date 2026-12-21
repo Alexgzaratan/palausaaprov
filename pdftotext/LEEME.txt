@@ -1,0 +1,6 @@
+pdftotext (xpdf 4.06, https://www.xpdfreader.com) - Copyright Glyph & Cog, LLC.
+Se distribuye bajo la licencia GNU GPL v2 o v3; el código fuente está en https://www.xpdfreader.com/download.html
+Lo usa la pestaña «Factura Stellantis» para leer el PDF de la factura (modo -table).
+Las DLL son las bibliotecas de ejecución de MinGW-w64 (GCC runtime, con excepción de enlace) y winpthreads.
+Para compilar: copiar aquí pdftotext.exe, libgcc_s_seh-1.dll, libstdc++-6.dll y libwinpthread-1.dll
+desde C:\Program Files\Git\mingw64\bin (no se suben al repositorio).

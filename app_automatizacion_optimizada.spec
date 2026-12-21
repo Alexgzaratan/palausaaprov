@@ -8,6 +8,9 @@ import os
 from PyInstaller.utils.hooks import collect_data_files
 
 dnd_datas = collect_data_files('tkinterdnd2')
+# pdftotext de xpdf (modo -table) para la Factura Stellantis: carpeta pdftotext/ junto al .spec
+import os as _os
+pdftotext_datas = [(_os.path.join('pdftotext', f), 'pdftotext') for f in _os.listdir('pdftotext')] if _os.path.isdir('pdftotext') else []
 SOLO_CARPETA = os.environ.get('PALAUSA_ONEFILE') != '1'
 
 
@@ -15,7 +18,7 @@ a = Analysis(
     ['app_automatizacion_optimizada.py'],
     pathex=[],
     binaries=[],
-    datas=[('ultraball.ico', '.')] + dnd_datas,
+    datas=[('ultraball.ico', '.')] + dnd_datas + pdftotext_datas,
     hiddenimports=['pythoncom', 'pywintypes', 'win32com', 'win32com.client', 'tkinterdnd2', 'pillow_heif'],
     hookspath=[],
     hooksconfig={},

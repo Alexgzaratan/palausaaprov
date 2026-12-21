@@ -19,3 +19,7 @@ build_*.txt
 releases/
 _actualizacion/
 tareas_pendientes.json*
+clientes_stellantis.json
+reglas_descuento_stellantis.json
+pdftotext/*.exe
+pdftotext/*.dll
