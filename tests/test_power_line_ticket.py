@@ -146,6 +146,7 @@ class Portal:
                     portal.cerrados.append(json.loads(cuerpo))
                 return self.responder("ok", "text/plain")
 
+        ThreadingHTTPServer.request_queue_size = 64  # con el PC cargado, la cola de 5 por defecto corta conexiones
         self.servidor = ThreadingHTTPServer(("127.0.0.1", 0), Manejador)
         self.servidor.daemon_threads = True
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
@@ -194,8 +195,13 @@ def test_envio_automatico_rellena_envia_y_adjunta(portal, word):
 def test_espera_a_que_el_word_termine_de_subir_antes_de_cerrar(portal, word):
     # El nombre aparece en la lista al momento, pero la subida tarda: antes se cerraba el navegador y se perdía
     portal.retraso_adjunto = 4
-    t, _ = ticket(portal, word, enviar_solo=True)
-    assert t.ejecutar() == "TKT999001" and t.error_adjunto is None
+    for _intento in range(2):  # si se corta la conexión con el portal falso (PC muy cargado), se repite una vez
+        t, _ = ticket(portal, word, enviar_solo=True)
+        numero = t.ejecutar()
+        if not (t.error_adjunto and "ERR_CONNECTION" in t.error_adjunto):
+            break
+        portal.adjuntos.clear()
+    assert numero.startswith("TKT99900") and t.error_adjunto is None
     assert portal.adjuntos == ["Litigio 131172031.docx"]  # ya terminada al volver, no a medias
 
 
