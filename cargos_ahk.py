@@ -20,8 +20,6 @@ PUNTOS = (
     ("tab_detalle", "la pestaña DETALLE"),
     ("fpago", "el campo F. PAGO"),
     ("marca1", "MARCA de la línea 1"),
-    ("marca2", "MARCA de la línea 2"),
-    ("dto1", "DTO. de la línea 1"),
     ("xroja", "la X ROJA (cancelar el documento)"),
     ("aceptar", "ACEPTAR del aviso al cancelar"),
     ("envio_mail", "cerrar la ventana ENVIO MAIL"),
@@ -108,7 +106,8 @@ ESPERA := Map(
     "tecla", 150,            ; pausa corta tras cada tecla
     "pantalla_vacia", 60000  ; máximo esperando a que Quiter quede libre antes de abrir otro cargo
 )
-MAX_LINEAS := 14             ; líneas que se ven en el detalle sin desplazarse (para poner los descuentos con clic)
+ENTER_PVP_A_DTO := 1         ; Enter para pasar del PVP (donde queda tras la cantidad) al Dto.
+ENTER_DTO_A_SIGUIENTE := 2   ; Enter desde el Dto. hasta la Marca de la línea siguiente
 TEXTOS_AVISO := ["precio de venta es menor", "Existencias", "No se puede guardar", "MARCA ORIGEN"]
 ; ==============================================================================
 
@@ -237,12 +236,8 @@ Clic(clave) {
     Sleep ESPERA["clic"]
 }
 
-ClicFila(clave, fila) {
-    base := P(clave = "marca" ? "marca1" : "dto1")
-    m1 := P("marca1"), m2 := P("marca2")
-    Activar()
-    Click base[1] + (fila - 1) * (m2[1] - m1[1]), base[2] + Round((fila - 1) * (m2[2] - m1[2]))
-    Sleep ESPERA["clic"]
+ClicFila(clave, fila) {  ; solo se usa la línea 1: el resto de líneas se meten con Enter
+    Clic(clave fila)
 }
 
 Teclas(teclas) {
@@ -347,8 +342,6 @@ HacerCargo(c, prueba) {
         return Anotar(c, "pendiente", c.aviso)
     if (c.fp = "")
         return Anotar(c, "pendiente", "sin forma de pago")
-    if (c.lin.Length > MAX_LINEAS && ConDescuento(c))
-        return Anotar(c, "pendiente", c.lin.Length " líneas con descuento: no caben en pantalla para poner el Dto. con clic")
     if !EsperarPantallaVacia() {
         MsgBox "Quiter no ha quedado libre (sigue abierta alguna ventana del cargo anterior). Se para el script para no abrir otro cargo encima.", "Cargos " FACTURA, "Icon!"
         ExitApp
@@ -362,24 +355,19 @@ HacerCargo(c, prueba) {
     DOC := Ventanas()  ; desde aquí, cualquier ventana nueva es un aviso
     Clic("tab_texto"), Clic("cuadro"), Escribir(c.texto)
     Clic("tab_detalle"), Clic("fpago"), Teclas("{End}+{Home}"), Escribir(c.fp), Teclas("{Enter}")
-    ; 1) Todas las líneas con el teclado: un clic en la Marca de la línea 1 y, tras el último Enter de cada línea,
-    ;    Quiter baja solo a la Marca de la siguiente (así da igual cuántas líneas tenga el cargo).
+    ; Cada línea con el teclado, con su descuento: un solo clic en la Marca de la línea 1 y Quiter va bajando solo,
+    ; así que da igual cuántas líneas tenga el cargo.
     ClicFila("marca", 1)
     for i, l in c.lin {
         Teclas("{Enter}"), Escribir(l[1]), Teclas("{Enter}"), Sleep(ESPERA["referencia"])
-        Escribir(l[2]), Teclas("{Enter}"), Sleep(ESPERA["cantidad"]), Teclas("{Enter}")
+        Escribir(l[2]), Teclas("{Enter}"), Sleep(ESPERA["cantidad"])      ; queda en PVP
+        Teclas("{Enter " ENTER_PVP_A_DTO "}")                                ; al Dto.
+        if (l[3] != "")
+            Teclas("{End}+{Home}"), Escribir(l[3])
+        Teclas("{Enter " ENTER_DTO_A_SIGUIENTE "}")                          ; a la Marca de la línea siguiente
         motivo := AvisoEnPantalla(DOC)
         if (motivo != "")
             return Cancelar(c, motivo " (línea " i ": " l[1] ")")
-    }
-    ; 2) Los descuentos, con clic en su fila (el cargo solo llega aquí con descuentos si todas sus líneas caben en pantalla).
-    if ConDescuento(c) {
-        for i, l in c.lin
-            if (l[3] != "")
-                ClicFila("dto", i), Teclas("{End}+{Home}"), Escribir(l[3]), Teclas("{Enter}")
-        motivo := AvisoEnPantalla(DOC)
-        if (motivo != "")
-            return Cancelar(c, motivo " (descuentos)")
     }
     motivo := AvisoEnPantalla(DOC)
     if (motivo != "")
@@ -389,13 +377,6 @@ HacerCargo(c, prueba) {
     if prueba
         return "prueba"
     return Grabar(c)
-}
-
-ConDescuento(c) {
-    for l in c.lin
-        if (l[3] != "")
-            return true
-    return false
 }
 
 Grabar(c) {
