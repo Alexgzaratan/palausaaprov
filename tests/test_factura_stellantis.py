@@ -84,7 +84,8 @@ def test_si_no_cuadra_no_se_exporta(tmp_path, reglas):
 def test_descuentos_por_marca_y_grupo(reglas):
     assert fs.descuento_para("Wurth", "9000", reglas) == "0" and fs.descuento_para("Wurth", "500", reglas) == "0"
     assert fs.descuento_para("Blinker", "500", reglas) == "3" and fs.descuento_para("Blinker", "777", reglas) == ""
-    assert fs.descuento_para("Blinker", "9000", reglas) == "3"  # Autogomas y talleres: 3 % salvo que la marca diga otra cosa
+    assert fs.descuento_para("Blinker", "9000", reglas) == ""  # Blinker: solo S.O. al 3 %; Autogomas y talleres, por defecto
+    assert fs.descuento_para("PPG", "9000", reglas) == "3"  # marca sin regla para Autogomas: la general (3 %)
     assert fs.descuento_para("PPG", "501", reglas) == "5" and fs.descuento_para("PPG", "500", reglas) == "3" and fs.descuento_para("PPG", "777", reglas) == ""
     assert fs.descuento_para("Berner", "9000", reglas) == "3" and fs.descuento_para("Berner", "500", reglas) == ""
     assert fs.descuento_para("Neumáticos", "9000", reglas) == "" and fs.descuento_para("", "9000", reglas) == "3"

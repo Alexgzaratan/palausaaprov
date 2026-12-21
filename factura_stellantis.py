@@ -39,7 +39,7 @@ REGLAS_POR_DEFECTO = {
     ],
     "descuentos": {
         "Wurth": {"resto": "0"},
-        "Blinker": {"so": "3"},
+        "Blinker": {"so": "3", "resto": ""},
         "Berner": {"autogomas": "3"},
         "PPG": {"cuentas": {}, "so": "3"},
         "Neumáticos": {"resto": ""},
